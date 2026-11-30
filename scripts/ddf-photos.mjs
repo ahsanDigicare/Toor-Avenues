@@ -143,6 +143,7 @@ async function main() {
   }
 }
 
+
 main().catch((error) => {
   console.error(`DDF export failed: ${error.message}`);
   process.exitCode = 1;
