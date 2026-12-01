@@ -17,7 +17,7 @@ export const navigation = [
 
 export function SiteHeader() {
   return <header className="site-header"><div className="shell site-nav">
-    <Link className="site-logo" href="/" aria-label="ToorAvenues home"><span><Image src="/figma-home/brand-mark.png" alt="" fill sizes="(max-width: 760px) 54px, 76px" priority /></span><b>ToorAvenues</b></Link>
+    <Link className="site-logo" href="/" aria-label="ToorAvenues home"><Image className="brand-logo" src="/assets/desktop-logo.png" alt="Toor Avenues" width={2057} height={489} sizes="(max-width: 760px) 130px, 190px" priority /></Link>
     <nav aria-label="Main navigation">
       {/* The current-section highlight reads the URL, so it streams in; plain links render first. */}
       <Suspense fallback={navigation.map(([label, href]) => <Link href={href} key={href}>{label}</Link>)}><NavLinks links={navigation} /></Suspense>
@@ -36,7 +36,7 @@ export function InnerCta({ title = "Ready to plan your next move?", copy = "Tell
 }
 
 export function SiteFooter() {
-  return <footer className="site-footer"><div className="shell"><div className="site-footer-brand"><Link href="/">ToorAvenues</Link><p>Team of Outstanding REALTORS®. Helping you sell with confidence and buy with peace of mind.</p></div><div className="site-footer-grid">
+  return <footer className="site-footer"><div className="shell"><div className="site-footer-brand"><Link href="/" aria-label="ToorAvenues home"><Image className="footer-logo" src="/assets/footer-logo.png" alt="Toor Avenues" width={1503} height={794} sizes="200px" /></Link><p>Team of Outstanding REALTORS®. Helping you sell with confidence and buy with peace of mind.</p></div><div className="site-footer-grid">
     <div><b>EXPLORE</b>{navigation.map(([label, href]) => <Link href={href} key={href}>{label}</Link>)}<Link href="/contact">Contact</Link></div>
     <div><b>GET IN TOUCH</b><a href="tel:4039264000">403-926-4000</a><a href="tel:4039261122">403-926-1122</a><a href="mailto:info@tooravenues.com">info@tooravenues.com</a></div>
     <div><b>HEAD OFFICE</b><p>#700 - 1816 Crowchild Trail NW<br />Calgary, AB T2M 3Y7</p><p>Monday–Friday<br />9:00 AM–6:00 PM</p></div>

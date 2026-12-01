@@ -73,7 +73,7 @@ function SearchDropdown({ label, name, options, values = options }: DropdownProp
     }}>
       {selected > 0 && <input type="hidden" name={name} value={values[selected]} />}
       <summary className="custom-select-trigger" aria-label={`${label}: ${options[selected]}`} aria-controls={menuId}>
-        <span className="custom-select-values"><span data-selected>{options[selected]}</span></span>
+        <span className="custom-select-values" data-default={selected === 0 || undefined}><span data-selected>{options[selected]}</span></span>
         <span className="select-chevron"><Image src="/assets/chevron.svg" alt="" width={12} height={12} /></span>
       </summary>
       <div className="custom-select-menu" id={menuId} role="listbox" aria-label={`${label} options`}>

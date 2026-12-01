@@ -8,7 +8,6 @@ import { DdfNotice } from "./ddf-notice";
 import { CardPhotos } from "./listing-tools";
 import EditorialSearch, { BudgetRange } from "./editorial-controls";
 import { DepthEffects } from "./depth-effects";
-import { CountUp } from "./count-up";
 import { MobileMenu } from "./mobile-menu";
 
 /* -------------------------------------------------------------------------- */
@@ -138,8 +137,7 @@ function Header() {
   return (
     <header className="ed-header ed-shell">
       <Link className="ed-brand" href="/" aria-label="ToorAvenues home">
-        <span><Image src={`${F}brand-mark.png`} alt="" fill sizes="76px" /></span>
-        <b>ToorAvenues</b>
+        <Image className="brand-logo" src="/assets/desktop-logo.png" alt="Toor Avenues" width={2057} height={489} sizes="(max-width: 760px) 130px, 190px" priority />
       </Link>
       <nav aria-label="Main navigation">
         {navLinks.map(({ label, href }) => href === "/"
@@ -152,58 +150,24 @@ function Header() {
   );
 }
 
-// Live market numbers for the hero (from the market summary stored by each sync).
-async function heroStats() {
-  const market = await cachedMarket();
-  return { total: market?.total ?? 0, fresh: market?.fresh ?? 0, typical: market?.medianPrice ?? 0 };
-}
-
-const HERO_SLIDES = [
-  { src: "why-landscape.png", alt: "Homes beside open green space" },
-  { src: "sunlit-interior.png", alt: "Sunlit modern kitchen and living space" },
-  { src: "community-3.png", alt: "Pathways and open space in a residential community" },
-  { src: "preapproval.png", alt: "Bright kitchen ready for a new chapter" },
-];
-
-const HERO_WORDS = [["Sell", "with", "confidence."], ["Buy", "with", "peace", "of", "mind."]];
-const ACCENT = new Set(["confidence.", "mind."]);
-
-async function Hero() {
-  const stats = await heroStats();
-  let word = 0;
+// Split hero: headline and call to action on the left, two overlapping photos on the right.
+function Hero() {
   return (
-    <section className="cine-hero" aria-labelledby="hero-title">
-      <div className="cine-slides" aria-hidden="true">
-        {HERO_SLIDES.map((slide, i) => (
-          <div className="cine-slide" style={{ "--i": i } as React.CSSProperties} key={slide.src}>
-            <Image src={`${F}${slide.src}`} alt="" fill priority={i === 0} sizes="100vw" />
-          </div>
-        ))}
+    <section className="ed-hero ed-shell" aria-labelledby="hero-title">
+      <div className="ed-hero-copy">
+        <Label>CALGARY &amp; SURROUNDING AREAS</Label>
+        <h1 id="hero-title">Sell with confidence.<br />Buy with peace of mind.</h1>
+        <p>A place to belong. A team on your side. Your next chapter starts with local guidance that puts you first.</p>
+        <Link className="ed-pill" href="/contact?interest=home-value">Free Market Evaluation</Link>
+        <small>TOOR — Team of Outstanding REALTORS®</small>
       </div>
-      <div className="cine-shade" aria-hidden="true" />
-
-      <div className="cine-inner ed-shell">
-        <p className="cine-kicker"><span className="cine-live" aria-hidden="true" />HOMES FOR SALE ACROSS CANADA · LIVE MLS® LISTINGS</p>
-        <h1 id="hero-title" className="cine-title">
-          {HERO_WORDS.map((line, l) => (
-            <span className="cine-line" key={l}>
-              {line.map(text => <span className={`cine-word${ACCENT.has(text) ? " accent" : ""}`} style={{ "--w": word++ } as React.CSSProperties} key={text}>{text}</span>)}
-            </span>
-          ))}
-        </h1>
-        <p className="cine-lead">A place to belong, from coast to coast. A team on your side. Search homes across Canada and move forward with guidance that puts you first.</p>
-        <div className="cine-actions">
-          <Link className="cine-btn primary" href="/contact?interest=home-value">Free Market Evaluation</Link>
-          <Link className="cine-btn ghost" href="/search#listing-results">Explore {stats.total ? stats.total.toLocaleString("en-CA") : ""} homes <span aria-hidden="true">→</span></Link>
+      <div className="ed-hero-art">
+        <div className="ed-hero-main"><Image src={`${F}sunlit-interior.png`} alt="Sunlit kitchen with a large island and bar stools" fill priority sizes="(max-width: 760px) 88vw, 550px" /></div>
+        <div className="ed-hero-caption">
+          <p>Personalized guidance. Thoughtful decisions. A place that feels like you.</p>
+          <i aria-hidden="true" />
         </div>
-        {stats.total > 0 && <dl className="cine-stats">
-          <div><dt>Homes for sale in Canada</dt><dd><CountUp value={stats.total} /></dd></div>
-          <div><dt>New in the last 7 days</dt><dd><CountUp value={stats.fresh} /></dd></div>
-          <div><dt>Typical asking price</dt><dd><CountUp value={Math.round(stats.typical / 1000)} prefix="$" suffix="K" /></dd></div>
-        </dl>}
       </div>
-
-      <small className="cine-credit">TOOR — Team of Outstanding REALTORS®</small>
     </section>
   );
 }
@@ -513,7 +477,7 @@ function Footer() {
     <footer className="ed-footer">
       <div className="ed-shell">
         <div className="ed-footer-top">
-          <b>ToorAvenues</b>
+          <Link href="/" aria-label="ToorAvenues home"><Image className="footer-logo" src="/assets/footer-logo.png" alt="Toor Avenues" width={1503} height={794} sizes="200px" /></Link>
           <h2>There’s an avenue for every dream.</h2>
         </div>
         <div className="ed-footer-grid">

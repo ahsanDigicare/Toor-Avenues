@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
   // for that address and no button on the page works. Development only.
   allowedDevOrigins: ["192.168.100.214", "192.168.*.*", "10.*.*.*", "*.local"],
   partialPrefetching: true,
+  experimental: {
+    // The dev cache (.next/dev/cache/turbopack) kept serving stale globals.css after edits
+    // on this machine, even across restarts. Dev compiles fresh each start instead.
+    turbopackFileSystemCacheForDev: false,
+  },
   images: {
     // REALTOR.ca DDF® listing photos (verified: every Media URL in the feed uses this host and path).
     remotePatterns: [{ protocol: "https", hostname: "ddfcdn.realtor.ca", port: "", pathname: "/listing/**", search: "" }],
