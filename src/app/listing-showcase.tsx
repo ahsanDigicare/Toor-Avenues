@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, ViewTransition } from "react";
 import { createPortal } from "react-dom";
 import { PhotoStage } from "./photo-stage";
 import { PhotoCarousel } from "./photo-carousel";
+import { ContactForm } from "./contact/contact-form";
 
 // ---------------------------------------------------------------------------
 // Listing page showcase: photo mosaic + full-screen lightbox, save / share,
@@ -132,7 +133,80 @@ export function ListingActions({ id, title }: { id: string; title: string }) {
 }
 
 /** Slim bar with price and "Book a showing" that slides in once the header is out of view. */
-export function StickyListingBar({ price, payment, address, showingHref, photo }: { price: string; payment: string; address: string; showingHref: string; photo?: string }) {
+/* Pop-up styles, shipped with the component (React hoists this into <head> once). They are
+   kept out of globals.css because the dev server here often serves a stale copy of it. */
+const SHOWING_CSS = `
+.listing-aside .showing-cta { margin:20px 0 10px; min-height:54px; }
+/* Sized to fit the screen without scrolling (it only scrolls on very short screens). */
+.showing-dialog { width:min(640px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); margin:auto; padding:0; border:0; border-radius:22px; background:#fff; color:#172c25; box-shadow:0 30px 80px rgba(10,30,22,.35); overflow:auto; overscroll-behavior:contain; }
+.showing-dialog::backdrop { background:rgba(12,28,21,.55); backdrop-filter:blur(3px); }
+.showing-body { position:relative; padding:22px 26px 18px; }
+.showing-close { position:absolute; top:14px; right:14px; width:34px; height:34px; border:1px solid #e0e6df; border-radius:50%; background:#fff; color:#172c25; font-size:22px; line-height:1; cursor:pointer; }
+.showing-close:hover { background:#f2f6f3; }
+.showing-home { display:flex; align-items:center; gap:12px; margin-right:44px; padding:8px 10px; border-radius:12px; background:#f2f7f4; }
+.showing-photo { position:relative; flex:none; width:60px; height:44px; overflow:hidden; border-radius:8px; }
+.showing-photo img { object-fit:cover; }
+.showing-home-text { display:flex; flex-direction:column; min-width:0; line-height:1.3; }
+.showing-home-text small { color:#4f7668; font-size:11px; }
+.showing-home-text b { overflow:hidden; font-size:14px; text-overflow:ellipsis; white-space:nowrap; }
+.showing-home-text em { color:#188c63; font-size:14px; font-style:normal; font-weight:700; }
+.showing-title { margin:14px 0 2px; font-size:22px; font-weight:500; }
+.showing-intro { margin:0 0 12px; color:#4f7668; font-size:14px; }
+.showing-form .contact-form { display:grid; grid-template-columns:1fr 1fr; column-gap:14px; padding:0; border:0; box-shadow:none; }
+.showing-form .contact-form>div { display:contents; }
+.showing-form .contact-form label { gap:5px; margin-bottom:10px; font-size:14px; }
+.showing-form .contact-form label:has(select),.showing-form .contact-form label:has(textarea),.showing-form .contact-form .button,.showing-form .contact-form small { grid-column:1 / -1; }
+.showing-form .contact-form input,.showing-form .contact-form select { height:42px; padding:0 12px; }
+.showing-form .contact-form textarea { height:76px; min-height:60px; padding:10px 12px; resize:vertical; }
+.showing-form .contact-form ::placeholder { color:#8fa69a; font-weight:400; opacity:1; }
+.showing-form .contact-form .button { width:100%; min-height:46px; margin-top:4px; }
+.showing-form .contact-form small { margin-top:8px; font-size:12px; text-align:center; }
+@media (max-width:640px) { .showing-body { padding:18px 16px 14px; } .showing-form .contact-form { grid-template-columns:1fr; } }
+`;
+
+type ShowingProps = { mls: string; address: string; price: string; photo?: string; href: string; className?: string; children: React.ReactNode; tabIndex?: number };
+
+/**
+ * "Request info or a showing" button: opens the enquiry form in a pop-up over the listing
+ * (prefilled with the MLS® number) instead of leaving for /contact. The link still works
+ * as a plain link (new tab, no JavaScript).
+ */
+export function ShowingButton({ mls, address, price, photo, href, className, children, tabIndex }: ShowingProps) {
+  const [open, setOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!open || !element) return;
+    element.showModal();
+    // Keep the page behind the pop-up from scrolling.
+    const root = document.documentElement, previous = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => { root.style.overflow = previous; };
+  }, [open]);
+  return <>
+    <style href="showing-dialog" precedence="default">{SHOWING_CSS}</style>
+    <Link className={className} href={href} tabIndex={tabIndex} onClick={event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+      event.preventDefault();
+      setOpen(true);
+    }}>{children}</Link>
+    {open && createPortal(<dialog ref={dialog} className="showing-dialog" aria-labelledby="showing-title" onClose={() => setOpen(false)}
+      onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
+      <div className="showing-body">
+        <button type="button" className="showing-close" aria-label="Close" onClick={() => dialog.current?.close()}>×</button>
+        <div className="showing-home">
+          {photo && <span className="showing-photo" style={{ position: "relative" }}><Image src={photo} alt="" fill sizes="72px" /></span>}
+          <div className="showing-home-text"><small>MLS® {mls}</small><b>{address}</b><em>{price}</em></div>
+        </div>
+        <h2 id="showing-title" className="showing-title">Request info or a showing</h2>
+        <p className="showing-intro">Tell us how to reach you and we&apos;ll get back to you shortly, usually the same day.</p>
+        <div className="showing-form"><ContactForm interest="showing" listing={mls} /></div>
+      </div>
+    </dialog>, document.body)}
+  </>;
+}
+
+export function StickyListingBar({ price, payment, address, showingHref, photo, mls }: { price: string; payment: string; address: string; showingHref: string; photo?: string; mls: string }) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const target = document.querySelector(".listing-page-head");
@@ -146,7 +220,7 @@ export function StickyListingBar({ price, payment, address, showingHref, photo }
       {photo && <span className="listing-sticky-photo"><Image src={photo} alt="" fill sizes="56px" /></span>}
       <div className="listing-sticky-text"><b>{price}</b><span>{address}</span></div>
       <span className="listing-sticky-pay">{payment}</span>
-      <Link className="listing-sticky-cta" href={showingHref} tabIndex={visible ? 0 : -1}>Book a showing</Link>
+      <ShowingButton className="listing-sticky-cta" href={showingHref} tabIndex={visible ? 0 : -1} mls={mls} address={address} price={price} photo={photo}>Book a showing</ShowingButton>
     </div>
   </div>;
 }

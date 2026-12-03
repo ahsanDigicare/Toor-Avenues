@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cacheLife } from "next/cache";
-import { getMarket } from "../lib/listings";
+import { getMarket, locationPlaces } from "../lib/listings";
 
 // Cached views of the market summary the sync stores (scripts/market.mjs). It changes
 // only when the sync runs (every few hours), so pages re-read it at most hourly.
@@ -27,4 +27,11 @@ export async function searchSuggestions() {
 export async function provinceOfCity(city: string) {
   const market = await cachedMarket();
   return market?.cities.find(item => item.city.toLowerCase() === city.toLowerCase())?.province;
+}
+
+/** Cities and communities with homes for sale, for the location search (refreshed hourly). */
+export async function cachedPlaces() {
+  "use cache";
+  cacheLife("hours");
+  return locationPlaces();
 }

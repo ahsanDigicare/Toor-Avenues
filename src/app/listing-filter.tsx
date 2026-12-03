@@ -8,6 +8,8 @@ import {
   ANY_PROVINCE, BATH_OPTIONS, BED_OPTIONS, DAY_STEPS, PROVINCES, findProvince, FEATURE_CHOICES, FEE_STEPS, LOT_STEPS, PARKING_OPTIONS,
   PRICE_PRESETS, PRICE_STEPS, SQFT_STEPS, STATUS_CHOICES, TYPE_CHOICES, YEAR_STEPS, priceRangeLabel, EMPTY_FILTERS, type FilterState,
 } from "../lib/search-options";
+import { LocationSearch } from "./location-search";
+import { smartFilters } from "../lib/smart-search";
 
 // ---------------------------------------------------------------------------
 // Search page filter in the ToorAvenues search style: city, community, price,
@@ -245,9 +247,8 @@ const BED_CHOICES = plusChoices(BED_OPTIONS);
 const BATH_CHOICES = plusChoices(BATH_OPTIONS);
 const TYPE_OPTIONS: Option[] = [{ value: "", label: "Any type" }, ...TYPE_CHOICES.map(choice => ({ value: choice.value, label: choice.title }))];
 
-export function ListingFilter({ initial = EMPTY_FILTERS, hidden = {}, priceBins = [], initialTotal = null, initialPanel = null, cities = [], provinces }: {
+export function ListingFilter({ initial = EMPTY_FILTERS, hidden = {}, priceBins = [], initialTotal = null, initialPanel = null, provinces }: {
   initial?: FilterState; hidden?: Record<string, string>; priceBins?: number[]; initialTotal?: number | null; initialPanel?: Panel | null;
-  /** City suggestions for the search box ("Toronto, ON"). */ cities?: string[];
   /** Provinces that have homes for sale (all are offered when not given). */ provinces?: string[];
 }) {
   const listId = useId();
@@ -262,7 +263,11 @@ export function ListingFilter({ initial = EMPTY_FILTERS, hidden = {}, priceBins 
   const bar = useRef<HTMLDivElement>(null);
 
   const set = (patch: Partial<FilterState>) => setState(current => ({ ...current, ...patch }));
-  const params = useMemo(() => toParams(state, hidden), [state, hidden]);
+  // Home details typed in the search box ("3 bed house under 700k") count as filters right
+  // away: the live count, and what is submitted, use them (the server reads them the same way).
+  const smart = useMemo(() => smartFilters(state.query), [state.query]);
+  const effective = useMemo(() => smart ? { ...merge(state, smart.patch), query: smart.rest } : state, [state, smart]);
+  const params = useMemo(() => toParams(effective, hidden), [effective, hidden]);
   const query = params.toString();
   const rolling = useRollingNumber(total);
 
@@ -345,11 +350,16 @@ export function ListingFilter({ initial = EMPTY_FILTERS, hidden = {}, priceBins 
 
     <div className="lfc-fields" ref={bar}>
       <FieldDropdown id="province" label="PROVINCE" value={findProvince(state.province)?.code ?? ""} options={provinceChoices} open={open === "province"} onToggle={toggle} onChange={province => choose({ province })} />
-      <label className="lfc-field lfc-wide">
-        <span className="lfc-label">CITY, COMMUNITY, ADDRESS OR MLS®</span>
-        <input value={state.query} onChange={event => set({ query: event.target.value })} placeholder="Toronto, Kitsilano, 123 Main St…" autoComplete="off" spellCheck={false} list={listId} />
-        <datalist id={listId}>{cities.map(city => <option value={city} key={city} />)}</datalist>
-      </label>
+      <div className="lfc-field lfc-wide">
+        <label className="lfc-label" htmlFor={listId}>LOCATION OR HOME DETAILS</label>
+        {/* Live suggestions from the listings; a picked place runs the search with the other filters (and any typed home details) kept. */}
+        <LocationSearch id={listId} value={state.query} onChange={query => set({ query })} placeholder="e.g. 3 bed house in Pine Creek"
+          lookup={smart ? smart.rest : state.query} understood={smart?.tokens.map(token => token.label)}
+          onPick={place => {
+            setState(current => ({ ...(smart ? merge(current, smart.patch) : current), query: place.query ?? "", city: place.city ?? "", province: place.province ?? current.province }));
+            submit();
+          }} />
+      </div>
       <div className={`lfc-field lfc-dropdown${open === "price" ? " is-open" : ""}`}>
         <span className="lfc-label">PRICE RANGE</span>
         <button type="button" className="lfc-trigger" aria-haspopup="dialog" aria-expanded={open === "price"} onClick={() => toggle("price")}>

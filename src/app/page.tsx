@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { HeaderTheme } from "./site-components";
 import Link from "next/link";
 import { cacheLife } from "next/cache";
 import { ViewTransition } from "react";
@@ -7,7 +8,6 @@ import { cachedMarket, searchSuggestions } from "./market-data";
 import { DdfNotice } from "./ddf-notice";
 import { CardPhotos } from "./listing-tools";
 import EditorialSearch, { BudgetRange } from "./editorial-controls";
-import { DepthEffects } from "./depth-effects";
 import { MobileMenu } from "./mobile-menu";
 
 /* -------------------------------------------------------------------------- */
@@ -136,8 +136,9 @@ function PropertyCard({ photo, badge, price, address, area, brokerage, stats, hr
 function Header() {
   return (
     <header className="ed-header ed-shell">
+      <HeaderTheme />
       <Link className="ed-brand" href="/" aria-label="ToorAvenues home">
-        <Image className="brand-logo" src="/assets/desktop-logo.png" alt="Toor Avenues" width={2057} height={489} sizes="(max-width: 760px) 130px, 190px" priority />
+        <Image className="brand-logo" src="/assets/toor-newlogo.png" alt="Toor Avenues" width={2267} height={528} sizes="(max-width: 760px) 130px, 190px" priority />
       </Link>
       <nav aria-label="Main navigation">
         {navLinks.map(({ label, href }) => href === "/"
@@ -155,16 +156,19 @@ function Hero() {
   return (
     <section className="ed-hero ed-shell" aria-labelledby="hero-title">
       <div className="ed-hero-copy">
-        <Label>CALGARY &amp; SURROUNDING AREAS</Label>
+        <Label>REAL ESTATE ACROSS CANADA</Label>
         <h1 id="hero-title">Sell with confidence.<br />Buy with peace of mind.</h1>
-        <p>A place to belong. A team on your side. Your next chapter starts with local guidance that puts you first.</p>
+        <p>Live MLS® listings from coast to coast and a team on your side. Wherever your next chapter is in Canada, it starts with guidance that puts you first.</p>
         <Link className="ed-pill" href="/contact?interest=home-value">Free Market Evaluation</Link>
         <small>TOOR — Team of Outstanding REALTORS®</small>
       </div>
       <div className="ed-hero-art">
-        <div className="ed-hero-main"><Image src={`${F}sunlit-interior.png`} alt="Sunlit kitchen with a large island and bar stools" fill priority sizes="(max-width: 760px) 88vw, 550px" /></div>
+        <div className="ed-hero-photos">
+          <div className="ed-hero-main"><Image src="/assets/hero-image.jpg" alt="Tree-lined residential street with family homes at sunset" fill priority sizes="(max-width: 760px) 88vw, 550px" /></div>
+          <div className="ed-hero-detail"><Image src={`${F}architectural-detail.png`} alt="Modern two-storey home with a lit patio at dusk" fill priority sizes="(max-width: 760px) 140px, 220px" /></div>
+        </div>
         <div className="ed-hero-caption">
-          <p>Personalized guidance. Thoughtful decisions. A place that feels like you.</p>
+          <p>From big-city condos to family homes and lakeside towns, find a place in Canada that feels like you.</p>
           <i aria-hidden="true" />
         </div>
       </div>
@@ -276,32 +280,6 @@ function ExclusiveProperties() {
   );
 }
 
-function About() {
-  return (
-    <section className="ed-section ed-about ed-shell">
-      <div>
-        <Label>ABOUT US</Label>
-        <h2>Market knowledge. Real relationships. Your trusted partner across Canada.</h2>
-        <p className="lead">ToorAvenues — where your goals become our mission.</p>
-        <p>We believe real estate is more than just buying and selling — it’s about building relationships, creating opportunities, and turning dreams into addresses.</p>
-        <h3>Turning dreams into addresses.</h3>
-        <p>Personalized guidance. Thoughtful decisions. A place that feels like you.</p>
-        <Link href="/about">Get to know ToorAvenues</Link>
-      </div>
-      <div className="ed-founder">
-        <div><Image src={`${F}about-portrait.png`} alt="Davinder Toor" fill sizes="382px" /></div>
-        <section>
-          <h3>Davinder Toor</h3>
-          <p>Founder &amp; REALTOR® EXP REALTY</p>
-          <a href="tel:+14039264000">403-926-4000</a>
-          <Image src={`${F}about-exp.png`} alt="eXp Realty" width={96} height={63} />
-        </section>
-        <small>TOOR — Team of Outstanding REALTORS®</small>
-      </div>
-    </section>
-  );
-}
-
 const money = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });
 const shortMoney = (value: number) => value >= 1_000_000 ? `$${Number((value / 1_000_000).toFixed(2))}M` : `$${Math.round(value / 1000)}K`;
 
@@ -347,8 +325,8 @@ async function TopMarkets() {
 
 // The original search band, with city suggestions and the provinces that have homes for sale.
 async function SearchBand() {
-  const { cities, provinces } = await searchSuggestions();
-  return <EditorialSearch cities={cities} provinces={provinces} />;
+  const { provinces } = await searchSuggestions();
+  return <EditorialSearch provinces={provinces} />;
 }
 
 function Services() {
@@ -477,7 +455,7 @@ function Footer() {
     <footer className="ed-footer">
       <div className="ed-shell">
         <div className="ed-footer-top">
-          <Link href="/" aria-label="ToorAvenues home"><Image className="footer-logo" src="/assets/footer-logo.png" alt="Toor Avenues" width={1503} height={794} sizes="200px" /></Link>
+          <Link href="/" aria-label="ToorAvenues home"><Image className="footer-logo" src="/assets/toor-newlogo.png" alt="Toor Avenues" width={2267} height={528} sizes="360px" /></Link>
           <h2>There’s an avenue for every dream.</h2>
         </div>
         <div className="ed-footer-grid">
@@ -541,7 +519,6 @@ export default function Home() {
         <SearchBand />
         <Listings />
         <ExclusiveProperties />
-        <About />
         <TopMarkets />
         <Services />
         <WhyChooseUs />
@@ -550,7 +527,6 @@ export default function Home() {
         <ListingUpdates />
       </main>
       <Footer />
-      <DepthEffects />
     </div>
     </ViewTransition>
   );

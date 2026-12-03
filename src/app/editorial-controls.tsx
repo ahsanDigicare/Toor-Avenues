@@ -2,7 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { LocationSearch } from "./location-search";
+import { smartFilters } from "../lib/smart-search";
 import { ANY_PROVINCE, BATH_OPTIONS, BED_OPTIONS, MAX_PRICE_OPTIONS, MIN_PRICE_OPTIONS, PRICE_OPTIONS, PROVINCES } from "../lib/search-options";
 
 type DropdownProps = { label: string; name: string; options: string[]; /** Submitted values (defaults to the labels). */ values?: string[] };
@@ -89,7 +92,32 @@ function SearchDropdown({ label, name, options, values = options }: DropdownProp
  * Homepage search band (the original ToorAvenues design): province, city / community /
  * address (with suggestions of every city that has homes for sale), price, beds, baths.
  */
-export default function EditorialSearch({ cities = [], provinces }: { cities?: string[]; provinces?: string[] }) {
+/**
+ * The homepage's location box: live suggestions (cities, communities, addresses, MLS®).
+ * A picked place opens the search with the band's other choices (price, beds, baths) kept.
+ */
+function HomeLocation({ id }: { id: string }) {
+  const router = useRouter();
+  const [value, setValue] = useState("");
+  const wrapper = useRef<HTMLDivElement>(null);
+  // Typed home details ("3 bed condo under 500k") are read on /search; shown here as they are understood.
+  const smart = smartFilters(value);
+  return <div ref={wrapper}>
+    <LocationSearch id={id} name="query" value={value} onChange={setValue} placeholder="e.g. 3 bed house in Pine Creek"
+      lookup={smart ? smart.rest : value} understood={smart?.tokens.map(token => token.label)}
+      onPick={place => {
+        const form = wrapper.current?.closest("form");
+        const params = new URLSearchParams();
+        if (form) for (const [key, field] of new FormData(form)) if (typeof field === "string" && field) params.set(key, field);
+        // Keep typed home details when a place is picked.
+        if (smart) for (const [key, field] of Object.entries(smart.patch)) if (field) params.set(key, Array.isArray(field) ? field.join(",") : field);
+        for (const [key, field] of Object.entries(place)) if (field) params.set(key, field); else params.delete(key);
+        router.push(`/search?${params}#listing-results`);
+      }} />
+  </div>;
+}
+
+export default function EditorialSearch({ provinces }: { provinces?: string[] }) {
   const listId = useId();
   // Only provinces with homes for sale are offered (all of them before the first sync).
   const shown = provinces?.length ? PROVINCES.filter(province => provinces.includes(province.name)) : PROVINCES;
@@ -98,8 +126,7 @@ export default function EditorialSearch({ cities = [], provinces }: { cities?: s
       <div className="ed-search-title"><h2>Search homes for sale across Canada</h2><Link href="/search?view=map#listing-results">Map view →</Link></div>
       <div className="ed-search-fields">
         <SearchDropdown label="PROVINCE" name="province" options={[ANY_PROVINCE, ...shown.map(p => p.name)]} values={["", ...shown.map(p => p.code)]} />
-        <label className="wide"><span>CITY, COMMUNITY OR ADDRESS</span><input name="query" placeholder="Toronto, Kitsilano, 123 Main St…" list={listId} /></label>
-        <datalist id={listId}>{cities.map(city => <option value={city} key={city} />)}</datalist>
+        <div className="wide"><label htmlFor={listId}><span>LOCATION OR HOME DETAILS</span></label><HomeLocation id={listId} /></div>
         <SearchDropdown label="PRICE RANGE" name="price" options={PRICE_OPTIONS} />
         <SearchDropdown label="BEDS" name="beds" options={BED_OPTIONS} />
         <SearchDropdown label="BATHS" name="baths" options={BATH_OPTIONS} />

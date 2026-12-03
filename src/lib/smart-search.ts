@@ -123,3 +123,16 @@ export function parseSmartSearch(input: string): SmartResult {
     .replace(/\b\p{L}/gu, letter => letter.toUpperCase());
   return { patch, tokens, rest };
 }
+
+/**
+ * The smart-search reading of what was typed in the search box, or null when the text is
+ * just a place (a picked "Calgary, AB", a community such as "South Calgary", an address or
+ * an MLS® number). Used the same way by the filter bar (live count, "Understood" chips)
+ * and by the server (parseListingFilters), so typed and linked searches give the same results.
+ */
+export function smartFilters(query: string): SmartResult | null {
+  const text = query.trim();
+  if (!text || /^[^,]{2,60},\s*[A-Za-z]{2}$/.test(text)) return null;
+  const result = parseSmartSearch(text);
+  return result.tokens.some(token => token.kind !== "area") ? result : null;
+}

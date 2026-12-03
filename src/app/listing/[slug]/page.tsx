@@ -7,7 +7,7 @@ import { listingByMls, mlsFromSlug, similarListings, type Listing, type ListingD
 import { DdfNotice } from "../../ddf-notice";
 import Image from "next/image";
 import { ListingViewEvent } from "../../listing-gallery";
-import { ListingActions, ListingMosaic, StickyListingBar } from "../../listing-showcase";
+import { ListingActions, ListingMosaic, ShowingButton, StickyListingBar } from "../../listing-showcase";
 import { ListingLocationMap } from "../../listing-location-map";
 import { CardPhotos, MortgageCalculator } from "../../listing-tools";
 import { InnerPage } from "../../site-components";
@@ -167,7 +167,7 @@ async function ListingContent({ params }: { params: PageProps<"/listing/[slug]">
         </div>
         <b>Interested in this home?</b>
         <p>Book a private showing or ask the ToorAvenues team about this property and the neighbourhood.</p>
-        <Link className="button green" href={showingHref}>Request info or a showing</Link>
+        <ShowingButton className="button green showing-cta" href={showingHref} mls={listing.mls} address={listing.address} price={listing.priceLabel} photo={listing.photos[0]}>Request info or a showing</ShowingButton>
         <a href="tel:4039264000">Call Davinder · 403-926-4000</a>
         <a href={`mailto:info@tooravenues.com?subject=${encodeURIComponent(`MLS® ${listing.mls} – ${listing.address}`)}`}>Email info@tooravenues.com</a>
         <a href="tel:4039261122">Call Eknoor · 403-926-1122</a>
@@ -183,7 +183,7 @@ async function ListingContent({ params }: { params: PageProps<"/listing/[slug]">
       <div className="similar-rail" tabIndex={0} aria-label="Similar homes, scroll sideways">{similar.map(home => <SimilarCard home={home} key={home.id} />)}</div>
     </section>}
     <ListingViewEvent listingKey={listing.id} />
-    <StickyListingBar price={listing.priceLabel} payment={payment} address={listing.address} showingHref={showingHref} photo={listing.photos[0]} />
+    <StickyListingBar price={listing.priceLabel} payment={payment} address={listing.address} showingHref={showingHref} photo={listing.photos[0]} mls={listing.mls} />
   </>;
 }
 

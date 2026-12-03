@@ -1,6 +1,7 @@
 import "server-only";
 
 import { database, type SqlValue } from "./db";
+import { smartFilters } from "./smart-search";
 
 // Read-only access to the DDF® listing database written by scripts/ddf-sync.mjs.
 // Credentials never reach this module; it only reads the synced copy (Turso or the local file, see db.ts).
@@ -592,7 +593,17 @@ function parseBounds(text: string): [number, number, number, number] | undefined
   return [south, west, north, east];
 }
 
-export function parseListingFilters(params: Params): ListingFilters {
+export function parseListingFilters(input: Params): ListingFilters {
+  let params = input;
+  // Home details typed in the search box ("3 bed house under 700k with a garage in NW")
+  // become filters; what is left (a community, street or address) stays the text search.
+  const typed = ["query", "keyword", "q", "kw", "mls"].map(key => first(input[key])).find(Boolean) ?? "";
+  const smart = smartFilters(typed);
+  if (smart) {
+    const patch = Object.fromEntries(Object.entries(smart.patch).map(([key, value]) => [key, Array.isArray(value) ? value.join(",") : value]));
+    const features = [first(input.features), patch.features].filter(Boolean).join(",");
+    params = { ...input, keyword: undefined, q: undefined, kw: undefined, mls: undefined, ...patch, query: smart.rest, features };
+  }
   const get = (...keys: string[]) => keys.map(key => first(params[key])).find(Boolean) ?? "";
   const [rangeMin, rangeMax] = priceRange(get("price"));
   const type = get("type", "property_type");
@@ -719,7 +730,42 @@ export async function estimateCommunities(city: string, province?: string): Prom
   return rows.map(row => ({ community: row.community, count: row.count }));
 }
 
-export type ValueEstimate = { low: number; mid: number; high: number; basis: string; sample: number; comparables: Listing[] };
+// --- Location search (suggestions for the search box) -------------------------
+
+export type Place = { city: string; province: string; community: string | null; count: number };
+
+/**
+ * Every city and community with homes for sale, with counts (communities only where the
+ * address may be shown). Read from the listings themselves, so places from newly synced
+ * listings appear on their own; the app caches this list hourly.
+ */
+export async function locationPlaces(): Promise<Place[]> {
+  const db = await database();
+  if (!db) return [];
+  return await db.all(`SELECT l.city, l.province, CASE WHEN l.display_address = 1 THEN NULLIF(TRIM(l.community), '') END AS community, COUNT(*) AS count
+    FROM listings l WHERE ${BASE_WHERE.join(" AND ")} AND l.city IS NOT NULL AND l.province IS NOT NULL
+    GROUP BY l.city, l.province, 3`) as Place[];
+}
+
+/**
+ * Listings whose street address or MLS® number starts with what was typed (live, so a
+ * listing synced a minute ago is found). Street names match from the start of any word.
+ */
+export async function addressMatches(text: string, limit = 5): Promise<Listing[]> {
+  const db = await database();
+  const typed = text.trim();
+  if (!db || typed.length < 2) return [];
+  const prefix = `${typed.replace(/[\\%_]/g, match => `\\${match}`)}%`;
+  const looksLikeMls = /^[a-z]{0,2}\d{3,}$/i.test(typed);
+  const where = looksLikeMls
+    ? "l.listing_id LIKE ? ESCAPE '\\'"
+    : "l.display_address = 1 AND (l.address LIKE ? ESCAPE '\\' OR (' ' || l.address) LIKE ? ESCAPE '\\')";
+  const values = looksLikeMls ? [prefix] : [prefix, `% ${prefix}`];
+  const rows = await db.all(`${SELECT} WHERE ${BASE_WHERE.join(" AND ")} AND ${where} ORDER BY l.listed_at DESC LIMIT ?`, ...values, limit) as Row[];
+  return rows.map(toListing);
+}
+
+export type ValueEstimate ={ low: number; mid: number; high: number; basis: string; sample: number; comparables: Listing[] };
 
 /**
  * Rough value range from comparable homes currently for sale: same community and type
