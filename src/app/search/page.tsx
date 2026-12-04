@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
 import { Suspense } from "react";
-import { countListings, parseListingFilters, priceBins, propertyTypeLabel, searchListings } from "../../lib/listings";
+import { countListings, nearbyListings, parseListingFilters, priceBins, propertyTypeLabel, searchListings } from "../../lib/listings";
 import { PRICE_STEPS, cityLabel, findProvince } from "../../lib/search-options";
 import { cachedMarket, provinceOfCity, searchSuggestions } from "../market-data";
 import { DdfNotice } from "../ddf-notice";
@@ -81,8 +81,11 @@ async function Results({ searchParams }: { searchParams: SearchParams }) {
   const results = await searchListings(filters);
   if (!results) return <PropertyExplorer />;
   const query = new URLSearchParams(FILTER_FIELDS.map(key => [key, value(params, key)] as [string, string]).filter(([, v]) => v)).toString();
+  // On the last page of a map-area search, matching homes just outside the area.
+  const lastPage = results.page >= Math.ceil(results.total / results.pageSize);
+  const nearby = filters.bounds && lastPage ? await nearbyListings(filters) : [];
   return <>
-    <PropertyExplorer listings={results.listings} total={results.total} page={results.page} pageSize={results.pageSize} sort={filters.sort} query={query} bounds={filters.bounds?.join(",")} />
+    <PropertyExplorer listings={results.listings} total={results.total} page={results.page} pageSize={results.pageSize} sort={filters.sort} query={query} bounds={filters.bounds?.join(",")} nearby={nearby} />
     <DdfNotice />
   </>;
 }

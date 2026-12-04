@@ -44,6 +44,8 @@ const fallbackMarkets = [
   { city: "Toronto", code: "ON", image: "community-1.png" },
   { city: "Vancouver", code: "BC", image: "community-2.png" },
   { city: "Calgary", code: "AB", image: "community-3.png" },
+  { city: "Edmonton", code: "AB", image: "community-aspen.png" },
+  { city: "Ottawa", code: "ON", image: "community-auburn.png" },
 ];
 
 const services = [

@@ -1246,6 +1246,17 @@ a.property-img { display:block; }
 .map-split { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:24px; align-items:start; }
 .map-split .map-split-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
 .map-split-map { position:sticky; top:20px; }
+.map-split-col { min-width:0; }
+/* End of a map-area search, then matching homes just outside the area. */
+.results-end { margin-top:40px; text-align:center; }
+.results-end-mark { display:inline-grid; place-items:center; width:44px; height:44px; border:2px solid var(--dark); border-radius:50%; color:var(--dark); }
+.results-end-rule { display:flex; align-items:center; gap:16px; margin:14px 0 0; color:var(--muted); font-size:13px; }
+.results-end-rule::before,.results-end-rule::after { content:""; flex:1; height:1px; background:var(--line); }
+.results-end-note { margin:8px 0 0; color:var(--muted); font-size:13px; }
+.results-end h2 { margin:36px 0 20px; color:var(--dark); font:600 24px/1.2 var(--font-heading); letter-spacing:-.02em; text-align:left; }
+.results-end .results-nearby { grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; text-align:left; }
+.results-grid ~ .results-end .results-nearby { grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); }
+@media (max-width:760px) { .results-end .results-nearby { grid-template-columns:1fr; } }
 .listings-map { position:relative; height:calc(100vh - 40px); min-height:520px; max-height:860px; overflow:hidden; border:1px solid var(--line); border-radius:22px; background:#e9efe9; box-shadow:0 20px 50px rgba(16,41,31,.12); isolation:isolate; }
 .listings-map.is-loading { display:grid; place-items:center; }
 .listings-map-canvas { position:absolute; inset:0; z-index:0; }
@@ -1260,6 +1271,8 @@ a.property-img { display:block; }
 @keyframes map-pop { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:none; } }
 .map-search-area { position:absolute; z-index:600; top:14px; left:50%; transform:translateX(-50%); height:42px; padding:0 20px; border:0; border-radius:999px; background:var(--dark); color:white; font:700 14px var(--font-body); box-shadow:0 10px 24px rgba(16,41,31,.3); cursor:pointer; animation:map-pop .25s ease-out; }
 .map-search-area:hover { background:var(--green); }
+.map-auto { position:absolute; z-index:600; top:14px; left:14px; display:flex; align-items:center; gap:8px; padding:8px 14px 8px 10px; border-radius:999px; background:white; color:var(--dark); font:600 13px var(--font-body); box-shadow:0 6px 18px rgba(16,41,31,.18); cursor:pointer; user-select:none; }
+.map-auto input { width:16px; height:16px; margin:0; accent-color:#0d7a47; cursor:pointer; }
 
 /* Price labels (every home is also a green dot, drawn on the map canvas) */
 .map-price { width:0; height:0; }

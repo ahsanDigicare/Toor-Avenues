@@ -71,6 +71,8 @@ type ExplorerProps = {
   query?: string;
   /** "south,west,north,east" when results are limited to a map area. */
   bounds?: string;
+  /** Matching homes just outside the map area, shown after the last page of results. */
+  nearby?: Listing[];
 };
 
 type ResultsLayout = "split" | "map" | "grid" | "table";
@@ -113,7 +115,7 @@ function logListingView(listing: Listing) {
   } catch { /* analytics are best-effort */ }
 }
 
-export function PropertyExplorer({ listings: liveListings, total, page = 1, pageSize = 24, sort: serverSort, query = "", bounds }: ExplorerProps = {}) {
+export function PropertyExplorer({ listings: liveListings, total, page = 1, pageSize = 24, sort: serverSort, query = "", bounds, nearby = [] }: ExplorerProps = {}) {
   const live = liveListings !== undefined;
   const listings = liveListings ?? sampleListings;
   const router = useRouter();
@@ -173,23 +175,45 @@ export function PropertyExplorer({ listings: liveListings, total, page = 1, page
     });
   }
 
-  const renderCard = (item: Listing, i: number) => <article className={`property${hovered === item.id ? " is-hot" : ""}`} key={item.id} onMouseEnter={() => setHovered(item.id)} onMouseLeave={() => setHovered(current => current === item.id ? null : current)}>
+  const renderCard = (item: Listing, i: number) => <article className={`property${hovered === item.id ? " is-hot" : ""}`} key={item.id} data-listing={item.id} onMouseEnter={() => setHovered(item.id)} onMouseLeave={() => setHovered(current => current === item.id ? null : current)}>
       <ViewTransition name={`photo-${item.id}`} share="morph" default="none">
       <div className={item.photo ? "property-img" : `property-img crop-${i % 3}`}>{item.photo ? <CardPhotos listingKey={item.id} photo={item.photo} count={item.photoCount} alt={`Photo of ${item.address}`} sizes="(max-width: 760px) 100vw, 282px" href={live && item.slug ? `/listing/${item.slug}` : undefined} /> : <Image src={`${A}property.png`} alt="Modern Calgary property" fill sizes="(max-width: 760px) 100vw, 282px" />}<button className={saved.includes(item.id) ? "saved" : ""} aria-label={saved.includes(item.id) ? "Remove saved listing" : "Save listing"} onClick={() => toggleSaved(item.id)}><Image src={`${A}heart.svg`} alt="" width={18} height={18} /></button>{live ? item.badge && <small>{item.badge.toUpperCase()}</small> : <small>{item.days === 1 ? "NEW LISTING" : "ILLUSTRATIVE PHOTO"}</small>}</div>
       </ViewTransition>
       <h3>{item.priceLabel}</h3><h4>{live && item.slug ? <Link href={`/listing/${item.slug}`}>{item.address}</Link> : item.address}</h4><p>{item.area} · {item.mls === "CREA DDF®" ? item.mls : `MLS® ${item.mls}`}</p>{item.brokerage && <p>Listed by {item.brokerage}</p>}<hr /><div className="features"><span>⌂ {item.beds ?? "–"} Beds</span><span>◌ {item.baths ?? "–"} Baths</span><span>{item.sqft ? `${count.format(item.sqft)} ft²` : "– ft²"}</span></div><button className="listing-detail-link" onClick={() => openListing(item)}>View details →</button>
     </article>;
 
-  const map = <ListingsMap key={layout} query={new URLSearchParams([...new URLSearchParams(query)].filter(([key]) => key !== "bounds")).toString()} bounds={bounds} hoveredId={hovered} />;
+  // Map → list: a clicked home's card scrolls into view (when it is on this page of results).
+  const showCard = (id: string) => {
+    const card = document.querySelector(`#listing-results [data-listing="${CSS.escape(id)}"]`);
+    card?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  const map = <ListingsMap key={layout} query={new URLSearchParams([...new URLSearchParams(query)].filter(([key]) => key !== "bounds")).toString()} bounds={bounds} hoveredId={hovered} onHover={setHovered} onSelect={showCard} />;
+
+  // Last page of a map-area search: mark the end, then offer matching homes just outside the area.
+  const endOfArea = live && bounds && page >= pages && (listings.length > 0 || nearby.length > 0)
+    ? <section className="results-end" aria-label="End of results">
+        <span className="results-end-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg></span>
+        {listings.length > 0
+          ? <><p className="results-end-rule"><span>Viewing page {page} of {count.format(pages)}</span></p><p className="results-end-note">End of results in this map area</p></>
+          : <p className="results-end-rule"><span>No homes in this map area · zoom out or move the map</span></p>}
+        {nearby.length > 0 && <>
+          <h2>Nearby homes that match your criteria</h2>
+          <div className="listing-grid results-nearby">{nearby.map(renderCard)}</div>
+        </>}
+      </section>
+    : null;
 
   return <div id="listing-results">
     <div className="results-toolbar"><div><strong>{live ? `${count.format(total ?? listings.length)} ${total === 1 ? "home" : "homes"} for sale` : `${listings.length} featured homes`}</strong><span>{saved.length} saved</span></div><div className="view-switch"><CustomSelect label="Sort listings" value={sortLabel} options={live ? ["Newest first", "Price: low to high", "Price: high to low", "Largest first"] : ["Newest first", "Price: low to high", "Price: high to low"]} onChange={changeSort} />{live && <LayoutMenu value={layout} onChange={changeLayout} />}</div></div>
     {/* Split: the cards beside a live map of the whole search (the map stacks above the cards on phones). */}
     {!live || layout === "grid"
-      ? <div className="listing-grid results-grid">{sorted.map(renderCard)}</div>
+      ? <><div className="listing-grid results-grid">{sorted.map(renderCard)}</div>{endOfArea}</>
       : layout === "split"
         ? <div className="map-split">
-            <div className="listing-grid map-split-list">{sorted.map(renderCard)}</div>
+            <div className="map-split-col">
+              <div className="listing-grid map-split-list">{sorted.map(renderCard)}</div>
+              {endOfArea}
+            </div>
             <div className="map-split-map">{map}</div>
           </div>
         : layout === "map"
@@ -204,7 +228,8 @@ export function PropertyExplorer({ listings: liveListings, total, page = 1, page
                 <td><button type="button" className={`rt-save${saved.includes(item.id) ? " saved" : ""}`} aria-label={saved.includes(item.id) ? "Remove saved listing" : "Save listing"} onClick={() => toggleSaved(item.id)}>{saved.includes(item.id) ? "♥" : "♡"}</button></td>
               </tr>)}</tbody>
             </table></div>}
-    {live && !listings.length && <p className="results-empty">No homes match these filters yet. Try widening the price range or removing a filter.</p>}
+    {live && layout === "table" && endOfArea}
+    {live && !listings.length && !endOfArea && <p className="results-empty">No homes match these filters yet. Try widening the price range or removing a filter.</p>}
     {live && pages > 1 && <nav className="results-pagination" aria-label="Search results pages">{page > 1 ? <a href={pageHref(page - 1)}>← Previous</a> : <span />}<span>Page {page} of {count.format(pages)}</span>{page < pages ? <a href={pageHref(page + 1)}>Next →</a> : <span />}</nav>}
     {selected && <div className="listing-modal" role="dialog" aria-modal="true" aria-label="Property details" onMouseDown={() => setSelected(null)}><article onMouseDown={event => event.stopPropagation()}><button className="modal-close" onClick={() => setSelected(null)} aria-label="Close">×</button>{live ? <LazyListingGallery key={selected.id} listingKey={selected.id} fallback={selected.photo} alt={selected.address} /> : <div className="modal-image"><Image src={`${A}property.png`} alt="Illustrative Calgary home interior" fill sizes="600px" /></div>}<small>{selected.type} · {selected.mls === "CREA DDF®" ? selected.mls : `MLS® ${selected.mls}`}</small><h2>{selected.address}</h2><h3>{selected.priceLabel}</h3><p>{selected.beds ?? "–"} beds · {selected.baths ?? "–"} baths{selected.sqft ? ` · ${count.format(selected.sqft)} ft²` : ""} · Active listing</p>{live ? <>{selected.remarks && <p>{selected.remarks}</p>}{selected.brokerage && <p>Listing courtesy of {selected.brokerage}.</p>}<p className="modal-links"><Link href={`/listing/${selected.slug}`}>View full listing{selected.photoCount > 1 ? ` and all ${selected.photoCount} photos` : ""} →</Link>{selected.listingUrl && <a href={selected.listingUrl} target="_blank" rel="noopener">View on REALTOR.ca →</a>}</p></> : <p>This property information comes from the ToorAvenues listing feed. The photograph is illustrative; confirm current availability, property details, listing imagery, and brokerage attribution before publication.</p>}<a className="button green" href="/contact">Request a private showing</a></article></div>}
   </div>;

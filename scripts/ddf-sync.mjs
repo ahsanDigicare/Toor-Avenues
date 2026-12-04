@@ -126,6 +126,11 @@ const typeFilter = `PropertySubType in (${SUB_TYPES.map(quote).join(",")})`;
 const partitions = cities.length
   ? [{ name: cities.join(", "), filter: `${typeFilter} and StateOrProvince eq ${quote(cityProvince)} and City in (${cities.map(quote).join(",")})` }]
   : PROVINCES.map((name) => ({ name, filter: `${typeFilter} and StateOrProvince eq ${quote(name)}` }));
+// Ontario boards send the neighbourhood inside the city ("Toronto (Mimico)"): the city is "Toronto",
+// the neighbourhood is the community (used when the listing has none of its own).
+const CITY_AREA = /^([^()]+?)\s*\((.+)\)\s*$/;
+const cityName = (city) => { const text = city?.trim(); return text?.match(CITY_AREA)?.[1] || text; };
+const cityArea = (city) => city?.trim().match(CITY_AREA)?.[2]?.trim();
 const areaLabel = cities.length ? `${cities.join(", ")} (${cityProvince})` : "all of Canada";
 
 /** Every listing key (with timestamps) matching `filter`, paged by key. */
@@ -302,10 +307,10 @@ function listingRow(property, syncedAt) {
     nullable(property.LeaseAmountFrequency),
     nullable(property.UnparsedAddress?.trim()),
     nullable(property.UnitNumber),
-    nullable(property.City?.trim()),
+    nullable(cityName(property.City)),
     nullable(property.StateOrProvince),
     nullable(property.PostalCode),
-    nullable(property.SubdivisionName ?? property.CityRegion),
+    nullable(property.SubdivisionName ?? property.CityRegion ?? cityArea(property.City)),
     property.Latitude ?? null,
     property.Longitude ?? null,
     property.BedroomsTotal ?? null,

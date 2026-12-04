@@ -267,7 +267,16 @@ export function ListingFilter({ initial = EMPTY_FILTERS, hidden = {}, priceBins 
   // away: the live count, and what is submitted, use them (the server reads them the same way).
   const smart = useMemo(() => smartFilters(state.query), [state.query]);
   const effective = useMemo(() => smart ? { ...merge(state, smart.patch), query: smart.rest } : state, [state, smart]);
-  const params = useMemo(() => toParams(effective, hidden), [effective, hidden]);
+  // A new place typed or picked replaces the map area (otherwise "Toronto" would be searched
+  // inside the Calgary map view and find nothing).
+  const placeChanged = state.query !== initial.query || state.province !== initial.province || state.city !== initial.city;
+  const carried = useMemo(() => {
+    if (!placeChanged || !hidden.bounds) return hidden;
+    const { bounds: _area, ...rest } = hidden;
+    void _area;
+    return rest;
+  }, [placeChanged, hidden]);
+  const params = useMemo(() => toParams(effective, carried), [effective, carried]);
   const query = params.toString();
   const rolling = useRollingNumber(total);
 

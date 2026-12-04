@@ -75,6 +75,8 @@ export const SCHEMA = `
 const INDEXES = `
   CREATE INDEX IF NOT EXISTS listings_province_city ON listings (province, city);
   CREATE INDEX IF NOT EXISTS listings_city_community ON listings (city, community);
+  -- Map-area searches (the list and pins follow the map): without it every map move scans every home in Canada.
+  CREATE INDEX IF NOT EXISTS listings_lat_lng ON listings (latitude, longitude);
 `;
 
 /**
@@ -96,6 +98,17 @@ async function migrate(db) {
       DROP TABLE photos;`);
   }
   await db.exec(INDEXES);
+  // One time: "Toronto (Mimico)" → city "Toronto", community "Mimico" (the sync now stores them this way).
+  if (!(await db.get("SELECT 1 AS done FROM sync_state WHERE key = 'city_split_2'"))) {
+    console.log("Splitting neighbourhoods out of city names (one-time migration)…");
+    await db.batch([
+      sql(`UPDATE listings SET
+        community = COALESCE(NULLIF(TRIM(community), ''), TRIM(substr(city, instr(city, ' (') + 2, length(city) - instr(city, ' (') - 2))),
+        city = TRIM(substr(city, 1, instr(city, ' (') - 1))
+        WHERE city LIKE '% (%)' AND instr(city, ' (') > 1`),
+      sql("INSERT OR REPLACE INTO sync_state (key, value) VALUES ('city_split_2', ?)", new Date().toISOString()),
+    ]);
+  }
 }
 
 /** A statement for batch(): [sql, ...args]. */

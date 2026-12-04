@@ -391,6 +391,27 @@ export async function searchListings(filters: ListingFilters): Promise<ListingRe
   return { listings: rows.map(toListing), total, page, pageSize: PAGE_SIZE };
 }
 
+/**
+ * Homes that match the filters but lie just outside the searched map area, nearest first
+ * (shown under "Nearby homes that match your criteria" when the area runs out of homes).
+ */
+export async function nearbyListings(filters: ListingFilters, limit = 12): Promise<Listing[]> {
+  if (!filters.bounds) return [];
+  const db = await database();
+  if (!db) return [];
+  const [south, west, north, east] = filters.bounds;
+  const lat = (south + north) / 2, lng = (west + east) / 2;
+  // A degree of longitude is shorter away from the equator: scale it so "nearest" is roughly true distance.
+  const lngScale = Math.cos(lat * Math.PI / 180) ** 2;
+  const { whereSql, values } = filterClauses({ ...filters, bounds: undefined });
+  const rows = await db.all(`${SELECT} WHERE ${whereSql}
+      AND l.display_address = 1 AND l.latitude IS NOT NULL AND l.longitude IS NOT NULL
+      AND NOT (l.latitude BETWEEN ? AND ? AND l.longitude BETWEEN ? AND ?)
+    ORDER BY (l.latitude - ?) * (l.latitude - ?) + (l.longitude - ?) * (l.longitude - ?) * ?, l.listing_key LIMIT ?`,
+    ...values, south, north, west, east, lat, lat, lng, lng, lngScale, limit) as Row[];
+  return rows.map(toListing);
+}
+
 export async function listingExists(listingKey: string) {
   const db = await database();
   if (!db) return false;
