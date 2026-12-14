@@ -129,7 +129,8 @@ jobs:
             mkdir -p tmp && touch tmp/restart.txt
             # LiteSpeed (lsnode) and Passenger reload on tmp/restart.txt; also stop a running
             # lsnode process for this app so the next request starts the new release.
-            pkill -u \"\$(id -un)\" -f 'lsnode:${{ secrets.APP_DIR }}' || true
+            # [l]snode: the pattern must not match this shell's own command line, or pkill ends the deploy session.
+            pkill -u \"\$(id -un)\" -f '[l]snode:${{ secrets.APP_DIR }}' || true
             # Keep the five newest releases for rollback.
             ls -1t releases | tail -n +6 | xargs -r -I{} rm -rf 'releases/{}'
             echo \"Live: \$(cat current/REVISION)\""
