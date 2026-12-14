@@ -94,15 +94,20 @@ jobs:
           SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
         run: |
           install -m 700 -d ~/.ssh
-          # Strip Windows line endings: a key saved or copied on Windows has them, and OpenSSH on Linux rejects them.
-          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          # The key may be pasted as text (-----BEGIN ... -----END) or as one base64 line, which survives
+          # copy and paste intact. Windows line endings are stripped: OpenSSH on Linux rejects them.
+          if printf '%s' "$SSH_PRIVATE_KEY" | grep -q -- '-----BEGIN'; then
+            printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          else
+            printf '%s' "$SSH_PRIVATE_KEY" | tr -d ' \r\n\t' | base64 -d | tr -d '\r' > ~/.ssh/deploy_key
+          fi
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -T 20 -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
           printf 'Host server\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  BatchMode yes\n  StrictHostKeyChecking accept-new\n  ConnectTimeout 30\n  ServerAliveInterval 30\n' \
             "$SSH_HOST" "$SSH_PORT" "${{ secrets.SSH_USER }}" > ~/.ssh/config
           # Fail here with the real reason (shown in the run summary) instead of a bare exit code later.
           if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null 2> keyerr; then
-            echo "::error title=SSH key::SSH_PRIVATE_KEY cannot be read: $(cat keyerr). Paste the whole key again, BEGIN and END lines included."
+            echo "::error title=SSH key::SSH_PRIVATE_KEY cannot be read: $(cat keyerr). Key has $(wc -l < ~/.ssh/deploy_key) lines, $(wc -c < ~/.ssh/deploy_key) bytes, BEGIN line: $(grep -c -- '-----BEGIN' ~/.ssh/deploy_key), END line: $(grep -c -- '-----END' ~/.ssh/deploy_key)."
             exit 1
           fi
           if ! ssh server true 2> sshlog; then
