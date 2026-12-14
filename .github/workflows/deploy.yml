@@ -50,7 +50,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
-      - run: npx tsc --noEmit
+      # `next build` also type-checks (after generating the route types that a plain `tsc` would lack here).
       - run: npm run build
 
       # The standalone server does not include static files; copy them in so server.js serves them.
