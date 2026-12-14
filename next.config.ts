@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Self-hosted (shared hosting): `next build` writes a self-contained server to .next/standalone
+  // (server.js plus only the node_modules it needs), which the deploy workflow uploads.
+  output: "standalone",
   cacheComponents: true,
   // Let the dev server be opened from other devices / this PC's network address
   // (e.g. http://192.168.100.214:3000). Without this, Next.js blocks the dev scripts

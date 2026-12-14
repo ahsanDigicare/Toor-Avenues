@@ -1,0 +1,129 @@
+# CI/CD for the website on shared hosting (cPanel "Setup Node.js App", or any host with Node.js + SSH).
+#
+#   • Every pull request and push: lint, type-check and build (CI).
+#   • Push to main (or "Run workflow"): upload the build to the server and restart the app (CD).
+#
+# The app is built here, not on the server: shared hosts limit memory and processes, and
+# `next build` is often killed there. The server only runs the finished build (node server.js).
+#
+# Server layout (APP_DIR is the "Application root" in cPanel's Node.js app):
+#   APP_DIR/releases/<commit>/   one folder per deploy (server.js, .next, public, node_modules)
+#   APP_DIR/current              symlink to the live release  → cPanel "Application startup file": current/server.js
+#   APP_DIR/tmp/restart.txt      touched to make Passenger / LiteSpeed restart the app
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   SSH_HOST, SSH_PORT (often 22; Hostinger uses 65002), SSH_USER, SSH_PRIVATE_KEY, APP_DIR (absolute path)
+#   TURSO_DATABASE_URL, TURSO_AUTH_TOKEN (already there for the DDF sync; the build reads the listing database)
+# Repository variables (optional):
+#   SITE_URL     e.g. https://tooravenues.com
+#   NODE_VERSION the Node.js major version selected in cPanel (default 24; must be 20.9 or later)
+#   CHECK_URL    a URL that reaches the new server (e.g. a temporary subdomain); checked after each deploy
+name: Build and deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: ${{ vars.NODE_VERSION || '24' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SITE_URL: ${{ vars.SITE_URL }}
+      TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+      TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+      # The standalone server does not include static files; copy them in so server.js serves them.
+      - name: Assemble the release
+        run: |
+          cp -r public .next/standalone/public
+          mkdir -p .next/standalone/.next
+          cp -r .next/static .next/standalone/.next/static
+          # Never ship local env files: the server gets its variables from the hosting panel.
+          rm -f .next/standalone/.env*
+          echo "${{ github.sha }}" > .next/standalone/REVISION
+          tar -czf release.tgz -C .next/standalone .
+
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release.tgz
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      RELEASE: ${{ github.sha }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
+          printf 'Host server\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  ServerAliveInterval 30\n' \
+            "$SSH_HOST" "$SSH_PORT" "${{ secrets.SSH_USER }}" > ~/.ssh/config
+
+      - name: Upload the release
+        run: ssh server "mkdir -p '${{ secrets.APP_DIR }}/releases/$RELEASE' && tar -xzf - -C '${{ secrets.APP_DIR }}/releases/$RELEASE'" < release.tgz
+
+      - name: Switch to the new release and restart
+        run: |
+          ssh server "set -e
+            cd '${{ secrets.APP_DIR }}'
+            # First deploy: cPanel created a placeholder current/server.js folder; set it aside.
+            if [ -d current ] && [ ! -L current ]; then rm -rf current.placeholder; mv current current.placeholder; fi
+            ln -sfn 'releases/$RELEASE' current.new && mv -Tf current.new current
+            mkdir -p tmp && touch tmp/restart.txt
+            # LiteSpeed (lsnode) and Passenger reload on tmp/restart.txt; also stop a running
+            # lsnode process for this app so the next request starts the new release.
+            pkill -u \"\$(id -un)\" -f 'lsnode:${{ secrets.APP_DIR }}' || true
+            # Keep the five newest releases for rollback.
+            ls -1t releases | tail -n +6 | xargs -r -I{} rm -rf 'releases/{}'
+            echo \"Live: \$(cat current/REVISION)\""
+
+      - name: Check the site responds
+        if: vars.CHECK_URL != ''
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS -o /dev/null --max-time 30 "${{ vars.CHECK_URL }}"; then echo "Site is up."; exit 0; fi
+            sleep 10
+          done
+          echo "::error::${{ vars.CHECK_URL }} did not respond after the deploy."
+          exit 1
