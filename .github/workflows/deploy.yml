@@ -96,9 +96,19 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
-          printf 'Host server\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  ServerAliveInterval 30\n' \
+          ssh-keyscan -T 20 -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          printf 'Host server\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  BatchMode yes\n  StrictHostKeyChecking accept-new\n  ConnectTimeout 30\n  ServerAliveInterval 30\n' \
             "$SSH_HOST" "$SSH_PORT" "${{ secrets.SSH_USER }}" > ~/.ssh/config
+          # Fail here with the real reason (shown in the run summary) instead of a bare exit code later.
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null 2> keyerr; then
+            echo "::error title=SSH key::SSH_PRIVATE_KEY cannot be read: $(cat keyerr). Paste the whole key again, BEGIN and END lines included."
+            exit 1
+          fi
+          if ! ssh server true 2> sshlog; then
+            echo "::error title=SSH login::$(grep -v -i 'post-quantum\|store now\|openssh.com/pq\|^\*\*' sshlog | tail -3 | tr '\n' ' ') (host $SSH_HOST, port $SSH_PORT)"
+            exit 1
+          fi
+          echo "SSH login works."
 
       - name: Upload the release
         run: ssh server "mkdir -p '${{ secrets.APP_DIR }}/releases/$RELEASE' && tar -xzf - -C '${{ secrets.APP_DIR }}/releases/$RELEASE'" < release.tgz
